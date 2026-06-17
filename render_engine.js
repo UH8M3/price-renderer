@@ -136,8 +136,27 @@ function buildFooterLines(ctx, text, fSize, maxW) {
 }
 
 // ── background: dark cinematic ────────────────────────────────
+function isLightBg_(bgHex) {
+  const {r,g,b} = hexToRgb(bgHex);
+  return (0.299*r + 0.587*g + 0.114*b) > 160;
+}
+
 function drawBackground(ctx, W, H, bgHex) {
   const {r,g,b} = hexToRgb(bgHex);
+  const light = isLightBg_(bgHex);
+
+  if (light) {
+    // Чистый светлый фон (для iLevel) — без тёмного градиента/виньетки
+    ctx.fillStyle = bgHex;
+    ctx.fillRect(0, 0, W, H);
+    // едва заметная тень снизу, чтобы не было плоско
+    const grad = ctx.createLinearGradient(0, H*0.7, 0, H);
+    grad.addColorStop(0, 'rgba(0,0,0,0)');
+    grad.addColorStop(1, 'rgba(0,0,0,0.04)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+    return;
+  }
 
   // base dark fill
   ctx.fillStyle = `rgb(${Math.round(r*0.35)},${Math.round(g*0.35)},${Math.round(b*0.35)})`;
@@ -352,8 +371,10 @@ async function generateHeadless(input) {
     ctx.drawImage(img, lx, ly, lw, lh2);
   } catch(e) {
     // fallback: plain text
+    const lightFallback = isLightBg_(bgHex);
     ctx.font = `900 ${Math.round(LOGO_H*0.55)}px ${FONT}`;
-    ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = lightFallback ? '#111111' : '#ffffff';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('BAZA', W/2, PAD_TOP + LOGO_H/2);
   }
 
@@ -386,13 +407,23 @@ async function generateHeadless(input) {
   // Name column width
   const NAME_MAX_W  = PRICE_COL_X - PAD_X - 32;
 
-  const dimColor = 'rgba(255,255,255,0.58)';
+  const light = isLightBg_(bgHex);
+  const dimColor   = light ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.58)';
+  const mainColor  = light ? '#111111'          : '#ffffff';
+  const sepColor   = light ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.08)';
+  const sepColor2  = light ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.06)';
+  const pendNameC  = light ? 'rgba(0,0,0,0.40)' : 'rgba(255,255,255,0.35)';
+  const badgeBg    = light ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.07)';
+  const badgeBrd   = light ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.15)';
+  const badgeTxt   = light ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.42)';
+  const footerBg   = light ? 'rgba(0,0,0,0.05)' : 'rgba(0,0,0,0.38)';
+  const footerTxt  = light ? 'rgba(0,0,0,0.62)' : 'rgba(255,255,255,0.62)';
   let y = PAD_TOP + LOGO_H;
 
   // ── title ─────────────────────────────────────────────────
   if (titleText) {
     ctx.font = `800 ${titleSize}px ${FONT}`;
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = mainColor;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     const tLines = wrapText(ctx, titleText, CW);
@@ -428,7 +459,7 @@ async function generateHeadless(input) {
       const rowH = Math.max(lh, nbH + Math.round(baseSize * 0.6));
       const mid = y + rowH / 2;
 
-      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.fillStyle = pendNameC;
       ctx.textAlign = 'left';
       let ny = mid - nbH/2 + nLH*0.5;
       for (const nl of nLines) { ctx.fillText(nl, PAD_X, ny); ny += nLH; }
@@ -444,18 +475,18 @@ async function generateHeadless(input) {
       const lbW = ctx.measureText(labelTxt).width;
       const bW = lbW + bpH*2, bH2 = Math.round(baseSize*0.82) + bpV*2;
       const bX = PRICE_COL_X, bY = mid - bH2/2;
-      ctx.fillStyle = 'rgba(255,255,255,0.07)';
-      ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+      ctx.fillStyle = badgeBg;
+      ctx.strokeStyle = badgeBrd;
       ctx.lineWidth = 1;
       ctx.beginPath();
       if (ctx.roundRect) ctx.roundRect(bX, bY, bW, bH2, 6); else ctx.rect(bX, bY, bW, bH2);
       ctx.fill(); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.42)';
+      ctx.fillStyle = badgeTxt;
       ctx.textAlign = 'center';
       ctx.fillText(labelTxt, bX + bW/2, mid);
 
       y += rowH;
-      ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.lineWidth = 1;
+      ctx.strokeStyle = sepColor2; ctx.lineWidth = 1;
       ctx.setLineDash([2,8]);
       ctx.beginPath(); ctx.moveTo(PAD_X, y); ctx.lineTo(PAD_X+CW, y); ctx.stroke();
       ctx.setLineDash([]);
@@ -489,7 +520,7 @@ async function generateHeadless(input) {
       ctx.restore();
 
       y += rowH;
-      ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1;
+      ctx.strokeStyle = sepColor; ctx.lineWidth = 1;
       ctx.setLineDash([2,8]);
       ctx.beginPath(); ctx.moveTo(PAD_X, y); ctx.lineTo(PAD_X+CW, y); ctx.stroke();
       ctx.setLineDash([]);
@@ -506,7 +537,7 @@ async function generateHeadless(input) {
     const blkY = y + Math.round(lh * 0.6);
 
     // block bg
-    ctx.fillStyle = 'rgba(0,0,0,0.38)';
+    ctx.fillStyle = footerBg;
     ctx.beginPath();
     if (ctx.roundRect) ctx.roundRect(PAD_X, blkY, CW, blkH, 10);
     else ctx.rect(PAD_X, blkY, CW, blkH);
@@ -517,7 +548,7 @@ async function generateHeadless(input) {
     ctx.fillRect(PAD_X, blkY, 3, blkH);
 
     // text
-    ctx.fillStyle = 'rgba(255,255,255,0.62)';
+    ctx.fillStyle = footerTxt;
     ctx.font = `500 ${fSize}px ${FONT}`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     let fy = blkY + fPad;
