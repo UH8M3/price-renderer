@@ -15,7 +15,7 @@ function makeIlevelLogo(targetH) {
 
 
 const W = 1080;
-const SCALE = 1.5;
+const SCALE = 1.0;
 const FONT = '"Inter", -apple-system, "SF Pro Display", Arial, sans-serif';
 
 // ── parse ────────────────────────────────────────────────────
@@ -528,11 +528,28 @@ async function generateHeadless(input) {
 // ── Public API for Puppeteer ────────────────────────────────────
 window.renderPriceImage = async function(input) {
   const canvas = await generateHeadless(input);
-  const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+  let quality = 0.78;
+  let dataUrl = canvas.toDataURL('image/jpeg', quality);
+
+  // If still too large (Google Apps Script blob limit ~2MB for insertImage),
+  // progressively reduce quality until it fits comfortably under 1.5MB.
+  const MAX_BYTES = 1500 * 1024; // 1.5 MB safety margin
+  function approxBytes(durl) {
+    // base64 → bytes: length * 3/4 (roughly, ignoring padding)
+    return Math.floor(durl.length * 0.75);
+  }
+
+  while (approxBytes(dataUrl) > MAX_BYTES && quality > 0.35) {
+    quality -= 0.12;
+    dataUrl = canvas.toDataURL('image/jpeg', quality);
+  }
+
   return {
     dataUrl: dataUrl,
     width: canvas.width,
-    height: canvas.height
+    height: canvas.height,
+    finalQuality: quality,
+    approxKB: Math.round(approxBytes(dataUrl) / 1024)
   };
 };
 
