@@ -19,7 +19,8 @@ const SCALE = 1.0;
 const FONT = '"Inter", -apple-system, "SF Pro Display", Arial, sans-serif';
 
 // ── parse ────────────────────────────────────────────────────
-function parseInput(text) {
+function parseInput(text, priceAdj) {
+  priceAdj = priceAdj || 0;
   const result = [];
 
   // Helpers
@@ -30,11 +31,15 @@ function parseInput(text) {
     return s;
   }
 
-  // Normalise price string: keep digits and spaces only, append ₽
+  // Normalise price string: keep digits and spaces only, append ₽, apply adjustment
   function cleanPrice(s) {
     // strip "рублей", "руб", "₽", whitespace around
-    const num = s.replace(/рублей|рубл\.|руб\.?|₽/gi, '').replace(/\s+/g, ' ').trim();
-    return num + '\u00A0₽';
+    const raw = s.replace(/рублей|рубл\.|руб\.?|₽/gi, '').replace(/\s+/g, '').trim();
+    const num = parseInt(raw.replace(/[^\d]/g, ''), 10);
+    if (isNaN(num)) return raw + '\u00A0₽';
+    const adjusted = num + priceAdj;
+    const formatted = adjusted.toLocaleString('ru-RU').replace(/\s/g, '\u00A0');
+    return formatted + '\u00A0₽';
   }
 
   // Is string a price? digits (with spaces/dots/commas)
@@ -293,8 +298,9 @@ async function generateHeadless(input) {
   const accent     = input.accent || '#FF8C00';
   const bgHex       = input.bg || '#141c2e';
   const emoji       = input.emoji || '';
+  const priceAdj     = (input.shop === 'ilevel') ? -100 : 0;
 
-  const rawItems  = parseInput(text);
+  const rawItems  = parseInput(text, priceAdj);
   // prepend emoji to every item/pending name
   const items = rawItems.map(item => {
     if ((item.type === 'item' || item.type === 'pending') && emoji) {
